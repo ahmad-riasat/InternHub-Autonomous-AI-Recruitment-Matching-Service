@@ -1,0 +1,405 @@
+# InternHub — Autonomous AI Recruitment & Matching Service
+
+An autonomous **Neuro-Symbolic AI Recruitment Agent** that intelligently connects students with relevant internship opportunities.
+
+InternHub combines **FastAPI, LangGraph, Groq LLM, MongoDB Atlas Vector Search, and Gmail SMTP** to automate resume analysis, candidate-job matching, eligibility verification, and recruitment notifications.
+
+The system extracts structured candidate profiles from PDF resumes, evaluates them against internship specifications, calculates matching scores, and automatically notifies qualified candidates through email.
+
+---
+
+## Key Features
+
+### 1. Student Portal — PDF Resume Upload
+- Upload resumes in PDF format.
+- Extract resume text automatically.
+- Parse structured candidate information using Groq LLM.
+- Extract relevant attributes:
+  - Technical skills
+  - CGPA
+  - Current semester
+  - Academic projects
+  - Experience and qualifications
+- Validate extracted information using Pydantic schemas.
+- Generate 768-dimensional vector embeddings.
+- Search for relevant internship opportunities using MongoDB Atlas Vector Search.
+- Display matching jobs with match percentages.
+
+### 2. Recruiter Portal — Job Specification Posting
+- Publish new internship opportunities.
+- Provide job title, company name, required skills, and job description.
+- Generate vector embeddings for job specifications.
+- Search the existing student resume pool.
+- Verify candidate eligibility before matching.
+- Calculate candidate-job compatibility scores.
+- Automatically send Gmail notifications to qualified candidates.
+- Prevent duplicate email notifications through deduplication logic.
+
+### 3. Autonomous AI Agent
+Powered by LangGraph, the recruitment agent uses a five-node state machine to coordinate recruitment tasks.
+
+- Resume processing and information extraction.
+- Candidate profile validation.
+- Vector-based job matching.
+- Eligibility verification.
+- Automated email notification.
+
+### 4. Unified Web Interface & REST API
+- Interactive dual-portal HTML interface.
+- FastAPI backend.
+- REST API endpoints for frontend integration.
+- Interactive Swagger documentation.
+- CORS support for frontend communication.
+
+---
+
+## Technology Stack
+
+| Technology | Purpose |
+|---|---|
+| Python | Core development language |
+| FastAPI | Backend and REST API |
+| LangGraph | Autonomous agent workflow |
+| Groq LLM | Resume parsing and structured information extraction |
+| MongoDB Atlas | Database and candidate/job storage |
+| MongoDB Atlas Vector Search | Semantic candidate-job matching |
+| Sentence Transformers | 768-dimensional embedding generation |
+| Pydantic | Data validation and structured schemas |
+| PyPDF | PDF resume text extraction |
+| Gmail SMTP | Automated recruitment notifications |
+| HTML, CSS, JavaScript | Web interface |
+
+---
+
+## System Architecture
+
+```mermaid
+flowchart TD
+    A[Student / Recruiter] --> B[HTML Web Interface]
+    B --> C[FastAPI Backend]
+
+    C --> D{Request Type}
+
+    D -->|Resume Upload| E[PDF Text Extraction]
+    E --> F[Groq LLM]
+    F --> G[Pydantic Validation]
+    G --> H[Generate Resume Embeddings]
+    H --> I[(MongoDB Atlas)]
+
+    D -->|Job Posting| J[Job Specification Processing]
+    J --> K[Generate Job Embeddings]
+    K --> I
+
+    I --> L[LangGraph Recruitment Agent]
+    L --> M[Vector Similarity Matching]
+    M --> N[Eligibility Verification]
+    N --> O[Match Score Calculation]
+    O --> P[Gmail SMTP]
+    P --> Q[Candidate Email Notifications]
+```
+
+---
+
+## Prerequisites
+
+Before running the project, ensure you have:
+
+- Python 3.10 or higher.
+- MongoDB Atlas account and cluster.
+- MongoDB Atlas Vector Search index configured.
+- Groq API key.
+- Gmail account with a 16-character Google App Password.
+- Git installed on your system.
+
+---
+
+## Setup & Installation
+
+### 1. Clone the Repository
+
+```bash
+git clone <your-repository-url>
+cd ai-matcher-service
+```
+
+### 2. Create a Virtual Environment
+
+**Windows (PowerShell)**
+
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+```
+
+**macOS / Linux**
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+```
+
+### 3. Install Dependencies
+
+```bash
+pip install -r requirements.txt
+```
+
+If `requirements.txt` is not available, install the core dependencies:
+
+```bash
+pip install fastapi uvicorn langgraph groq pymongo pydantic pypdf python-dotenv sentence-transformers requests python-multipart
+```
+
+### 4. Configure Environment Variables
+
+Create a `.env` file in the project root directory:
+
+```env
+GROQ_API_KEY=your_groq_api_key_here
+
+MONGO_URI=mongodb+srv://<username>:<password>@<cluster>.mongodb.net/internhub
+
+GMAIL_USER=your.email@gmail.com
+GMAIL_APP_PASSWORD=your_16_char_app_password
+
+JAVA_SERVICE_URL=http://localhost:8081/api/java
+```
+
+**Important:**
+- Replace placeholders with your actual credentials.
+- Never upload your `.env` file to GitHub.
+- Ensure `.env` is included in `.gitignore`.
+- URL-encode special characters in MongoDB credentials when necessary.
+
+### 5. Configure MongoDB Atlas
+
+Create a MongoDB Atlas cluster and configure the following:
+
+**Database:** `internhub`
+
+**Collections:**
+- `jobs` — Stores internship specifications and their embeddings.
+- `resumes` — Stores structured student profiles and their embeddings.
+
+**Vector Search Index:**
+
+Configure the vector search index according to your embedding field name and model dimensions.
+
+- Vector dimensions: `768`
+- Similarity: `cosine`
+- Field path: Must match the embedding field used in your application.
+
+Make sure the vector search index is created before testing semantic matching.
+
+---
+
+## How to Run the Agent
+
+Activate your virtual environment and execute:
+
+```bash
+uvicorn main:app --reload --port 8000
+```
+
+Expected output:
+
+```text
+INFO: Uvicorn running on http://127.0.0.1:8000
+(Press CTRL+C to quit)
+```
+
+---
+
+## URLs & Usage Guide
+
+| Interface | URL | Purpose |
+|---|---|---|
+| Web Application | http://localhost:8000/ | Student and recruiter portals |
+| Swagger API Docs | http://localhost:8000/docs | Interactive API testing |
+| ReDoc | http://localhost:8000/redoc | Alternative API documentation |
+
+---
+
+## Step-by-Step Workflow
+
+### Student Workflow
+
+1. Open `http://localhost:8000/`.
+2. Navigate to the **Student: Upload Resume (PDF)** tab.
+3. Select your PDF resume.
+4. Click **Upload & Find Matching Jobs**.
+5. The system extracts and analyzes your resume.
+6. The AI agent identifies relevant internship opportunities.
+7. Matching jobs and compatibility percentages are displayed.
+
+### Recruiter Workflow
+
+1. Open `http://localhost:8000/`.
+2. Navigate to the **Recruiter: Post Job Specification** tab.
+3. Enter the job title.
+4. Provide the company name.
+5. Specify required technical skills.
+6. Add the internship description and requirements.
+7. Click **Publish Job & Email Matched Students**.
+8. The system generates job embeddings and searches the student database.
+9. Eligible candidates are identified.
+10. Gmail notifications are automatically dispatched to matched students.
+
+---
+
+## REST API Reference
+
+The FastAPI backend exposes the following endpoints:
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/` | Serves the main web interface |
+| POST | `/ai/match-student-pdf` | Extracts a PDF resume and returns matching jobs |
+| POST | `/ai/match-student` | Processes raw resume text and returns matching jobs |
+| POST | `/ai/jobs` | Publishes a job, matches candidates, and sends email notifications |
+| POST | `/ai/match-job/{job_id}` | Triggers a candidate scan for an existing job |
+
+### 1. Match Student Using PDF Resume
+
+**Endpoint:**
+
+```http
+POST /ai/match-student-pdf
+```
+
+**Request:** `multipart/form-data`
+
+| Parameter | Type | Required |
+|---|---|---|
+| file | PDF File | Yes |
+| resumeId | String | No |
+
+### 2. Match Student Using Raw Text
+
+**Endpoint:**
+
+```http
+POST /ai/match-student
+```
+
+**Request Body:**
+
+```json
+{
+  "rawText": "Python developer with experience in machine learning...",
+  "resumeId": "student_001"
+}
+```
+
+### 3. Publish a New Internship
+
+**Endpoint:**
+
+```http
+POST /ai/jobs
+```
+
+**Request Body:**
+
+```json
+{
+  "title": "Machine Learning Intern",
+  "companyName": "Example Technologies",
+  "specifications": "Looking for a student with ML and Python experience.",
+  "requiredSkills": [
+    "Python",
+    "Machine Learning",
+    "SQL"
+  ]
+}
+```
+
+### 4. Match Candidates Against an Existing Job
+
+**Endpoint:**
+
+```http
+POST /ai/match-job/{job_id}
+```
+
+**Path Parameter:**
+
+| Parameter | Description |
+|---|---|
+| job_id | MongoDB ID of the existing job |
+
+For complete request and response schemas, visit the Swagger documentation at `http://localhost:8000/docs`.
+
+---
+
+## Project Structure
+
+```text
+ai-matcher-service/
+│
+├── main.py
+│   └── FastAPI server, API routes, CORS, and static UI serving
+│
+├── recruitment_agent.py
+│   └── LangGraph five-node autonomous recruitment workflow
+│
+├── tools.py
+│   └── Groq client, MongoDB connection, embeddings, and Gmail SMTP
+│
+├── schemas.py
+│   └── Pydantic validation schemas and AgentState TypedDict
+│
+├── index.html
+│   └── Student and Recruiter dual-portal frontend
+│
+├── requirements.txt
+│   └── Python dependencies
+│
+├── .env
+│   └── Private API keys and configuration
+│
+├── .gitignore
+│   └── Excludes sensitive files and generated dependencies
+│
+└── README.md
+    └── Project documentation
+```
+
+---
+
+## Security & Privacy
+
+InternHub uses environment variables to protect sensitive credentials.
+
+Security recommendations:
+
+- Never expose API keys in frontend code.
+- Never commit MongoDB connection strings to GitHub.
+- Use separate MongoDB database users with limited permissions.
+- Restrict MongoDB Atlas network access to trusted IP addresses.
+- Use Gmail App Passwords instead of regular account passwords.
+- Validate uploaded files and enforce PDF size limits.
+- Avoid storing unnecessary personal information from resumes.
+
+---
+
+## Future Improvements
+
+- Advanced semantic ranking and explainable match scores.
+- Recruiter dashboard with candidate analytics.
+- Student profile management and application tracking.
+- Background job processing for large-scale recruitment.
+- Resume version management.
+- Authentication and role-based access control.
+- Support for additional document formats.
+- Improved feedback and evaluation mechanisms for matching quality.
+
+---
+
+## License
+
+This project is developed for educational and academic purposes.
+
+---
+
+**InternHub — Connecting Talent with Opportunity Through Autonomous AI.**
