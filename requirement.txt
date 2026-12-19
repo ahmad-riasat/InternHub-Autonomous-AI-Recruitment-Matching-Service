@@ -9,3 +9,4 @@ pydantic
 requests
 python-dotenv
 python-multipart
+openai
