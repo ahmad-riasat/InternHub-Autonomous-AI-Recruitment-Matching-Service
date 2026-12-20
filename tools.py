@@ -16,11 +16,15 @@ SENDER_EMAIL = os.environ.get("SENDER_EMAIL")
 GMAIL_APP_PASSWORD = os.environ.get("GMAIL_APP_PASSWORD")
 
 
+# @requires: pdf_bytes is valid non-empty PDF binary data
+# @effects: returns extracted and stripped plain text across all pages
 def extract_text_from_pdf_bytes(pdf_bytes: bytes) -> str:
     reader = PdfReader(BytesIO(pdf_bytes))
     return "\n".join(p.extract_text() or "" for p in reader.pages).strip()
 
 
+# @requires: text is a str; dims is an int > 0
+# @effects: returns an L2-normalized embedding vector of length dims
 def compute_embedding(text: str, dims: int = 768) -> List[float]:
     vec = [0.0] * dims
     for tok in re.findall(r"[a-z0-9+#.]+", text.lower()):
@@ -29,6 +33,8 @@ def compute_embedding(text: str, dims: int = 768) -> List[float]:
     return [v / norm for v in vec]
 
 
+# @requires: to_email, subject, and body are non-empty str
+# @effects: returns True if email was sent via Gmail SMTP SSL; False if credentials/recipient missing
 def send_autonomous_email(to_email: str, subject: str, body: str) -> bool:
     if not (SENDER_EMAIL and GMAIL_APP_PASSWORD and to_email):
         return False

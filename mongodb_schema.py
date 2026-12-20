@@ -19,6 +19,8 @@ client = MongoClient(MONGODB_URI)
 db = client[DB_NAME]
 
 
+# @requires: db is connected to a writable MongoDB database
+# @effects: drops all non-system collections in DB_NAME
 def wipe_all_collections():
     print(f"1. Dropping all existing collections in `{DB_NAME}`...")
     existing = db.list_collection_names()
@@ -29,6 +31,8 @@ def wipe_all_collections():
     print("   Database is now completely empty.\n")
 
 
+# @requires: DB_NAME has no conflicting existing collections
+# @effects: creates all 8 normalized collections and their unique/secondary indexes
 def init_clean_schema():
     print("2. Creating the 8 normalized collections and indexes...")
 
@@ -70,6 +74,8 @@ def init_clean_schema():
     print("   All 8 collections and indexes created successfully.\n")
 
 
+# @requires: `internship` collection exists on a MongoDB Atlas cluster supporting Vector Search
+# @effects: creates the 768-dim cosine vector search index and polls until queryable (or times out safely)
 def create_internship_vector_index():
     print(f"3. Creating Atlas Vector Search index `{VECTOR_INDEX_NAME}` on `internship`...")
     model = SearchIndexModel(

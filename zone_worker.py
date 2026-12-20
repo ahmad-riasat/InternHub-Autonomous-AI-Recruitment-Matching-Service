@@ -10,6 +10,8 @@ from dsl_ast_engine import DSLExecutionEngine
 class ZoneAgentWorker:
     """Worker thread that drains a live event queue and evaluates AST DSL rules."""
 
+    # @requires: worker_name is non-empty str; event_queue, repo, dsl_engine are non-null
+    # @effects: initializes worker bound to the shared queue, repository, and DSL engine
     def __init__(
         self,
         worker_name: str,
@@ -22,6 +24,8 @@ class ZoneAgentWorker:
         self.repo = repo
         self.dsl_engine = dsl_engine
 
+    # @requires: event_queue is initialized
+    # @effects: drains events until queue is empty and returns count of processed events (>= 0)
     def run(self) -> int:
         processed = 0
         while True:
@@ -37,6 +41,8 @@ class ZoneAgentWorker:
                 self.event_queue.task_done()
         return processed
 
+    # @requires: event is a dict containing 'student' and 'job' dicts
+    # @effects: evaluates DSL policy, increments events_processed, and safely saves or logs match
     def _process_event(self, event: Dict[str, Any]) -> None:
         time.sleep(0.05)
         student = event["student"]
@@ -78,6 +84,8 @@ class ZoneAgentWorker:
             )
 
 
+# @requires: events is a list of event dicts; num_workers is an int >= 1
+# @effects: processes all events concurrently across num_workers threads and returns final repo snapshot
 def run_concurrent_stream(
     events: List[Dict[str, Any]],
     num_workers: int = 4,

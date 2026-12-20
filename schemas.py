@@ -28,7 +28,8 @@ LABELS = {
 }
 
 
-
+# @requires: pattern is a valid regex str; msg is a non-empty error message str
+# @effects: returns stripped str(val) if it matches pattern; else raises ValueError(msg)
 def _rx(pattern: str, val: Any, msg: str, flags: int = 0) -> str:
     s = "" if val is None else str(val).strip()
     if not re.match(pattern, s, flags):
@@ -103,6 +104,8 @@ class ExtractedResumeSchema(BaseModel):
         return [_rx(RX["proj"], p, f"Invalid project '{p}'.") for p in (v or []) if str(p or "").strip()]
 
 
+# @requires: raw is a dict of extracted resume fields
+# @effects: returns (True, [], cleaned_dict) if valid; else (False, error_messages, raw)
 def validate_resume_payload(raw: Dict[str, Any]) -> Tuple[bool, List[str], Dict[str, Any]]:
     if not raw.get("phone_number") and raw.get("phone"):
         raw["phone_number"] = raw["phone"]
@@ -198,14 +201,19 @@ class InternshipCreatePayload(BaseModel):
         return (v or "").strip()
 
 
+# @requires: policy is a str
+# @effects: returns (is_valid, error_messages) using the Phase 2 ANTLR4 parser
 def validate_dsl_syntax(policy: str) -> Tuple[bool, List[str]]:
     """Validates internship DSL syntax via the Phase 2 ANTLR4 parser."""
     return _antlr_validate_policy(policy)
 
 
+# @requires: policy is a str; student is a dict of candidate attributes
+# @effects: returns (passed, failure_reasons) using the Phase 2 ANTLR4 AST evaluator
 def evaluate_dsl_policy(policy: str, student: Dict[str, Any]) -> Tuple[bool, List[str]]:
     """Evaluates internship DSL policy via the Phase 2 ANTLR4 AST evaluator."""
     return _antlr_evaluate_policy(policy, student)
+
 
 class AgentState(TypedDict):
     mode: str

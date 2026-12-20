@@ -7,7 +7,44 @@ from tools import compute_embedding, db, groq_client, send_autonomous_email
 
 _oid = lambda s: ObjectId(s) if s and ObjectId.is_valid(s) else ObjectId()
 
+_SKILL_PREREQS = {
+    "python": ["fastapi", "django", "pandas"],
+    "fastapi": ["docker", "mongodb", "rest api"],
+    "sql": ["postgresql", "mongodb"],
+    "javascript": ["react", "node.js"],
+    "docker": ["kubernetes"],
+}
 
+
+# @requires: current, target are non-empty str; max_depth >= 0
+# @effects: returns cycle-free skill path from current to target within max_depth, else []
+def find_skill_pathway_recursive(
+    current: str,
+    target: str,
+    graph: dict = _SKILL_PREREQS,
+    visited: set | None = None,
+    max_depth: int = 4,
+) -> list[str]:
+    assert max_depth >= 0, "Invariant violated: max_depth < 0."
+    curr, tgt = current.lower().strip(), target.lower().strip()
+    seen = set() if visited is None else set(visited)
+    if curr in seen:
+        return []
+    seen.add(curr)
+    if curr == tgt:
+        return [curr]
+    if max_depth == 0:
+        return []
+
+    for nxt in graph.get(curr, []):
+        sub_path = find_skill_pathway_recursive(nxt, tgt, graph, seen, max_depth - 1)
+        if sub_path:
+            return [curr] + sub_path
+    return []
+
+
+# @requires: state contains valid mode and raw_text (or job_id)
+# @effects: populates structured_data, grammar_valid, and grammar_errors
 def node_perceive_extract(state: AgentState) -> AgentState:
     trace = state["reasoning_trace"]
     if state["mode"] == "student_to_jobs":
@@ -28,8 +65,10 @@ def node_perceive_extract(state: AgentState) -> AgentState:
                 )
                 break
             except Exception as e:
-                if "404" not in str(e) and "not exist" not in str(e): raise
-        if not comp: raise RuntimeError("No Groq model available.")
+                if "404" not in str(e) and "not exist" not in str(e):
+                    raise
+        if not comp:
+            raise RuntimeError("No Groq model available.")
 
         ok, errs, cleaned = validate_resume_payload(json.loads(comp.choices[0].message.content))
         state["structured_data"], state["grammar_valid"], state["grammar_errors"] = cleaned, ok, errs
@@ -45,6 +84,8 @@ def node_perceive_extract(state: AgentState) -> AgentState:
     return state
 
 
+# @requires: state["grammar_valid"] is True
+# @effects: persists embedding and loads memory_candidates from MongoDB
 def node_memory_search(state: AgentState) -> AgentState:
     trace, now = state["reasoning_trace"], datetime.now(timezone.utc)
     if state["mode"] == "student_to_jobs":
@@ -76,7 +117,8 @@ def node_memory_search(state: AgentState) -> AgentState:
             ]))
         except Exception:
             cands = list(db["internship"].find({"status": "OPEN"}).limit(15))
-            for c in cands: c["vectorScore"] = 0.82
+            for c in cands:
+                c["vectorScore"] = 0.82
 
         for c in cands:
             comp = db["company"].find_one({"_id": c.get("company_id")})
@@ -99,6 +141,8 @@ def node_memory_search(state: AgentState) -> AgentState:
     return state
 
 
+# @requires: state["memory_candidates"] is populated
+# @effects: evaluates hard cutoffs & DSL, populates verified_matches (sorted) and skill_gap_advice
 def node_self_reflect(state: AgentState) -> AgentState:
     trace, verified, gaps = state["reasoning_trace"], [], []
     is_stu_mode = state["mode"] == "student_to_jobs"
@@ -144,6 +188,8 @@ def node_self_reflect(state: AgentState) -> AgentState:
     return state
 
 
+# @requires: state["verified_matches"] is populated
+# @effects: upserts applications, sends deduplicated emails, logs agent_traces
 def node_act(state: AgentState) -> AgentState:
     trace, now, sent = state["reasoning_trace"], datetime.now(timezone.utc), 0
     for m in state["verified_matches"]:
