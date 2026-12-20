@@ -1,4 +1,5 @@
 import queue
+import time
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Dict, List
 
@@ -37,6 +38,7 @@ class ZoneAgentWorker:
         return processed
 
     def _process_event(self, event: Dict[str, Any]) -> None:
+        time.sleep(0.05)
         student = event["student"]
         job = event["job"]
         policy = job.get("dsl_policy", "").strip()
