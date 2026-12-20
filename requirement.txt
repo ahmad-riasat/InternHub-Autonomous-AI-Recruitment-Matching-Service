@@ -9,3 +9,4 @@ pydantic
 requests
 python-dotenv
 python-multipart
+antlr4-python3-runtime==4.9.3
