@@ -18,16 +18,14 @@ RX = {
     "oid": r"^[0-9a-fA-F]{24}$",
 }
 
+from dsl import evaluate_policy as _antlr_evaluate_policy
+from dsl import validate_policy as _antlr_validate_policy
+
 LABELS = {
     "name": "Full Name", "email": "Email", "phone_number": "Phone Number",
     "institute": "Institute Name", "education": "Education/Degree",
     "cgpa": "CGPA (0.00-4.00)", "semester": "Semester (1-10)", "skills": "Skills",
 }
-
-_DSL_RE = re.compile(
-    r"^(?:(CGPA|SEMESTER|EXPERIENCE)\s*(>=|<=|==|>|<)\s*(\d+(?:\.\d+)?)|"
-    r"SKILLS\s+CONTAINS\s*\(\s*(\"[^\"]+\"(?:\s*,\s*\"[^\"]+\")*)\s*\))$", re.I
-)
 
 
 
@@ -200,64 +198,14 @@ class InternshipCreatePayload(BaseModel):
         return (v or "").strip()
 
 
-def _clean_clause(c: str) -> str:
-    c = c.strip()
-    while c.startswith("(") and c.endswith(")"):
-        c = c[1:-1].strip()
-    return c
-
-
 def validate_dsl_syntax(policy: str) -> Tuple[bool, List[str]]:
-    p = (policy or "").strip()
-    if not p:
-        return True, []
-    errs = [
-        f"Invalid DSL clause '{_clean_clause(c)}'"
-        for c in re.split(r"\s+(?:AND|OR)\s+", p, flags=re.I)
-        if not _DSL_RE.match(_clean_clause(c))
-    ]
-    return not errs, errs
+    """Validates internship DSL syntax via the Phase 2 ANTLR4 parser."""
+    return _antlr_validate_policy(policy)
 
 
 def evaluate_dsl_policy(policy: str, student: Dict[str, Any]) -> Tuple[bool, List[str]]:
-    p = (policy or "").strip()
-    if not p:
-        return True, []
-    ok, errs = validate_dsl_syntax(p)
-    if not ok:
-        return False, errs
-
-    tokens = re.split(r"\s+(AND|OR)\s+", p, flags=re.I)
-    skills = {s.lower() for s in student.get("skills", [])}
-    reasons: List[str] = []
-
-    def eval_clause(c: str) -> bool:
-        m = _DSL_RE.match(_clean_clause(c))
-        attr, op, num, slist = m.groups()
-        if attr:
-            a = attr.upper()
-            actual = float(student.get("cgpa" if a == "CGPA" else "semester" if a == "SEMESTER" else "experience_months", 0))
-            t = float(num)
-            passed = (
-                (op == ">=" and actual >= t)
-                or (op == "<=" and actual <= t)
-                or (op == "==" and abs(actual - t) < 1e-6)
-                or (op == ">" and actual > t)
-                or (op == "<" and actual < t)
-            )
-            if not passed:
-                reasons.append(f"Failed {a} {op} {num} (has {actual})")
-            return passed
-        missing = [s.strip().strip('"') for s in slist.split(",") if s.strip().strip('"').lower() not in skills]
-        if missing:
-            reasons.append(f"Missing DSL skills: {', '.join(missing)}")
-        return not missing
-
-    res = eval_clause(tokens[0])
-    for i in range(1, len(tokens) - 1, 2):
-        nxt = eval_clause(tokens[i + 1])
-        res = (res and nxt) if tokens[i].upper() == "AND" else (res or nxt)
-    return res, reasons
+    """Evaluates internship DSL policy via the Phase 2 ANTLR4 AST evaluator."""
+    return _antlr_evaluate_policy(policy, student)
 
 class AgentState(TypedDict):
     mode: str
